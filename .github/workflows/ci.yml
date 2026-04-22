@@ -1,0 +1,115 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # -------- 1. Lint / Typecheck / Test / Build --------
+  build-test-lint:
+    name: Lint / Typecheck / Test / Build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20.11.0" }
+      - uses: pnpm/action-setup@v3
+        with: { version: 9.12.0 }
+      - run: pnpm install --frozen-lockfile
+      - name: Lint (incl. no-raw-money-math)
+        run: pnpm lint
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Test (Jest + coverage)
+        run: pnpm test -- --coverage
+      - name: Coverage threshold >= 80%
+        run: node -e "const c=require('./coverage/coverage-summary.json').total; const lines=c.lines.pct; if(lines<80){console.error('coverage '+lines+'% < 80%'); process.exit(1)}"
+      - name: Build
+        run: pnpm build
+      - name: Gate CI smoke (HARD FAIL)
+        run: pnpm exec ts-node --transpile-only scripts/gate-ci-smoke.ts
+
+  # -------- 2. Security scans --------
+  security:
+    name: Security scans
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20.11.0" }
+      - uses: pnpm/action-setup@v3
+        with: { version: 9.12.0 }
+      - run: pnpm install --frozen-lockfile
+      - name: pnpm audit (prod only, high+)
+        run: pnpm audit --prod --audit-level=high
+      - name: TruffleHog secret scan
+        uses: trufflesecurity/trufflehog@v3.81.10
+        with:
+          path: ./
+          base: ${{ github.event.repository.default_branch }}
+          head: HEAD
+          extra_args: --only-verified
+
+  # -------- 3. Docker build (matrix) --------
+  docker:
+    name: Docker build (${{ matrix.app }})
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [web, api]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/Dockerfile.${{ matrix.app }}
+          push: false
+          load: true
+          tags: stockapp/${{ matrix.app }}:ci
+          cache-from: type=gha
+          cache-to:   type=gha,mode=max
+      - name: hadolint
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: deploy/docker/Dockerfile.${{ matrix.app }}
+
+  # -------- 4. E2E + accessibility (Playwright + axe-core) --------
+  e2e:
+    name: E2E + a11y
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    needs: [build-test-lint]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20.11.0" }
+      - uses: pnpm/action-setup@v3
+        with: { version: 9.12.0 }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps
+      - name: Build web
+        run: pnpm --filter @app/web build
+      - name: Start web (background)
+        run: pnpm --filter @app/web start &
+      - name: Wait for server
+        run: npx wait-on http://localhost:3000/api/healthz
+      - name: Playwright (critical paths + gate corpus)
+        run: pnpm exec playwright test --config tests/e2e/playwright.config.ts
+        env: { E2E_BASE_URL: http://localhost:3000 }
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: playwright-report, path: playwright-report/ }

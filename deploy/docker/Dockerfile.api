@@ -1,0 +1,27 @@
+# I-4 §C — NestJS production image (placeholder; apps/api scaffolded post-I-4).
+# Same multi-stage + non-root posture as Dockerfile.web.
+FROM node:20.11-alpine AS deps
+WORKDIR /app
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml* ./
+COPY apps/api/package.json apps/api/package.json
+RUN corepack enable && pnpm install --frozen-lockfile --prod=false
+
+FROM node:20.11-alpine AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+RUN corepack enable && pnpm --filter @app/api build
+
+FROM node:20.11-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production PORT=4000
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser  --system --uid 1001 nestjs
+COPY --from=builder /app/apps/api/dist        ./dist
+COPY --from=builder /app/apps/api/package.json ./package.json
+COPY --from=deps    /app/node_modules          ./node_modules
+USER nestjs
+EXPOSE 4000
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:4000/healthz || exit 1
+CMD ["node", "dist/main.js"]

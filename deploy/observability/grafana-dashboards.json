@@ -1,0 +1,56 @@
+{
+  "annotations": { "list": [] },
+  "title": "Stock Analysis Platform — Golden Signals",
+  "uid": "stockapp-golden",
+  "schemaVersion": 39,
+  "editable": true,
+  "timezone": "Asia/Seoul",
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "templating": {
+    "list": [
+      { "name": "env", "type": "custom", "query": "dev,staging,prod", "current": { "text": "prod", "value": "prod" } }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1, "title": "Request rate (RPS)", "type": "timeseries",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "targets": [{ "expr": "sum(rate(http_requests_total{env=\"$env\"}[1m])) by (route)" }]
+    },
+    {
+      "id": 2, "title": "Latency p50/p95/p99", "type": "timeseries",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, sum(rate(http_request_duration_seconds_bucket{env=\"$env\"}[5m])) by (le))", "legendFormat": "p50" },
+        { "expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{env=\"$env\"}[5m])) by (le))", "legendFormat": "p95" },
+        { "expr": "histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{env=\"$env\"}[5m])) by (le))", "legendFormat": "p99" }
+      ]
+    },
+    {
+      "id": 3, "title": "Error rate (% 5xx)", "type": "timeseries",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "targets": [{ "expr": "sum(rate(http_requests_total{env=\"$env\",status=~\"5..\"}[5m])) / sum(rate(http_requests_total{env=\"$env\"}[5m]))" }]
+    },
+    {
+      "id": 4, "title": "Queue depth (BullMQ)", "type": "timeseries",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "targets": [{ "expr": "sum(bullmq_queue_waiting{env=\"$env\"}) by (queue)" }]
+    },
+    {
+      "id": 5, "title": "Gate verdict distribution", "type": "piechart",
+      "gridPos": { "x": 0, "y": 16, "w": 8, "h": 8 },
+      "targets": [{ "expr": "sum(increase(gate_verdict_total{env=\"$env\"}[1h])) by (verdict)" }]
+    },
+    {
+      "id": 6, "title": "Gate classification latency (ms)", "type": "timeseries",
+      "gridPos": { "x": 8, "y": 16, "w": 8, "h": 8 },
+      "targets": [{ "expr": "histogram_quantile(0.95, sum(rate(gate_classify_duration_ms_bucket{env=\"$env\"}[5m])) by (le))" }]
+    },
+    {
+      "id": 7, "title": "LLM upstream spend (₩/hr, est.)", "type": "stat",
+      "gridPos": { "x": 16, "y": 16, "w": 8, "h": 8 },
+      "targets": [{ "expr": "sum(increase(llm_cost_krw_total{env=\"$env\"}[1h])) by (provider)" }]
+    }
+  ]
+}

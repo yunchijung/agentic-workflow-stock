@@ -1,0 +1,263 @@
+# step-registry.yaml — Step Execution Registry
+# Maps each workflow step to its agent, verification, and output configuration.
+# READ by execution engine to determine HOW to execute each step.
+# Aligned with state.yaml workflow "wf-portfolio-001" (Personal Investor Portfolio Management Web App).
+
+schema_version: "1.0.0"
+
+steps:
+  # === PHASE 1: RESEARCH ===
+  R-1:
+    name: "Market & User Research"
+    phase: "research"
+    agent:
+      type: "sub-agent"
+      definition: ".claude/agents/research-lead.md"
+      quality_rationale: "Korean retail investor market analysis needs focused single-expert depth"
+    verification:
+      method: "gate"
+      threshold: 85
+      gates: ["L0", "L1", "L1.5", "L2"]
+      verifier: ".claude/agents/verification-lead.md"
+    output:
+      english: "outputs/research/output-research-R1-en.md"
+      korean: "outputs/research/output-research-R1-ko.md"
+    translation:
+      agent: ".claude/agents/translation-lead.md"
+      glossary: "translations/glossary.yaml"
+      validator: ".claude/hooks/scripts/validate_translation.py"
+      threshold: 80
+    depends_on: []
+    fallback:
+      max_retries: 3
+      escalation: "user"
+
+  R-2:
+    name: "Technology Stack Research"
+    phase: "research"
+    agent:
+      type: "sub-agent"
+      definition: ".claude/agents/research-lead.md"
+      quality_rationale: "Tech stack evaluation across frontend/backend/data layers requires focused comparative analysis"
+    verification:
+      method: "gate"
+      threshold: 85
+      gates: ["L0", "L1", "L1.5", "L2"]
+      verifier: ".claude/agents/verification-lead.md"
+    output:
+      english: "outputs/research/output-research-R2-en.md"
+      korean: "outputs/research/output-research-R2-ko.md"
+    translation:
+      agent: ".claude/agents/translation-lead.md"
+      glossary: "translations/glossary.yaml"
+      validator: ".claude/hooks/scripts/validate_translation.py"
+      threshold: 80
+    depends_on: []
+    fallback:
+      max_retries: 3
+      escalation: "user"
+
+  R-3:
+    name: "Regulatory & Data Source Research"
+    phase: "research"
+    agent:
+      type: "sub-agent"
+      definition: ".claude/agents/research-lead.md"
+      quality_rationale: "Korean financial regulation (금감원/자본시장법) and KRX/DART data access needs focused legal-technical analysis"
+    verification:
+      method: "gate"
+      threshold: 85
+      gates: ["L0", "L1", "L1.5", "L2"]
+      verifier: ".claude/agents/verification-lead.md"
+    output:
+      english: "outputs/research/output-research-R3-en.md"
+      korean: "outputs/research/output-research-R3-ko.md"
+    translation:
+      agent: ".claude/agents/translation-lead.md"
+      glossary: "translations/glossary.yaml"
+      validator: ".claude/hooks/scripts/validate_translation.py"
+      threshold: 80
+    depends_on: []
+    fallback:
+      max_retries: 3
+      escalation: "user"
+
+  # === PHASE 2: PLANNING ===
+  P-1:
+    name: "Product Architecture & Feature Specification"
+    phase: "planning"
+    agent:
+      type: "team"
+      definition: [".claude/agents/workflow-architect.md", ".claude/agents/planning-lead.md"]
+      quality_rationale: "Architecture benefits from structural expert + implementation feasibility collaboration"
+    verification:
+      method: "gate"
+      threshold: 80
+      gates: ["L0", "L1", "L1.5", "L2"]
+      verifier: ".claude/agents/verification-lead.md"
+    output:
+      english: "outputs/planning/output-planning-P1-en.md"
+      korean: "outputs/planning/output-planning-P1-ko.md"
+    translation:
+      agent: ".claude/agents/translation-lead.md"
+      glossary: "translations/glossary.yaml"
+      validator: ".claude/hooks/scripts/validate_translation.py"
+      threshold: 80
+    depends_on: ["R-1", "R-2", "R-3"]
+    fallback:
+      max_retries: 3
+      escalation: "user"
+
+  P-2:
+    name: "Implementation Roadmap & Sprint Plan"
+    phase: "planning"
+    agent:
+      type: "sub-agent"
+      definition: ".claude/agents/planning-lead.md"
+      quality_rationale: "Sprint decomposition needs single focused expert sequencing dependencies"
+    verification:
+      method: "gate"
+      threshold: 80
+      gates: ["L0", "L1", "L1.5", "L2"]
+      verifier: ".claude/agents/verification-lead.md"
+    output:
+      english: "outputs/planning/output-planning-P2-en.md"
+      korean: "outputs/planning/output-planning-P2-ko.md"
+    translation:
+      agent: ".claude/agents/translation-lead.md"
+      glossary: "translations/glossary.yaml"
+      validator: ".claude/hooks/scripts/validate_translation.py"
+      threshold: 80
+    depends_on: ["P-1"]
+    fallback:
+      max_retries: 3
+      escalation: "user"
+
+  P-3:
+    name: "Risk Assessment & Mitigation Plan"
+    phase: "planning"
+    agent:
+      type: "sub-agent"
+      definition: ".claude/agents/planning-lead.md"
+      quality_rationale: "Risk analysis (regulatory, data-accuracy, security) needs focused attention on R-3 findings"
+    verification:
+      method: "gate"
+      threshold: 80
+      gates: ["L0", "L1", "L1.5", "L2"]
+      verifier: ".claude/agents/verification-lead.md"
+    output:
+      english: "outputs/planning/output-planning-P3-en.md"
+      korean: "outputs/planning/output-planning-P3-ko.md"
+    translation:
+      agent: ".claude/agents/translation-lead.md"
+      glossary: "translations/glossary.yaml"
+      validator: ".claude/hooks/scripts/validate_translation.py"
+      threshold: 80
+    depends_on: ["P-1", "R-3"]
+    fallback:
+      max_retries: 3
+      escalation: "user"
+
+  # === PHASE 3: IMPLEMENTATION ===
+  I-1:
+    name: "Project Scaffolding & Core Setup"
+    phase: "implementation"
+    agent:
+      type: "sub-agent"
+      definition: ".claude/agents/implementation-lead.md"
+      quality_rationale: "Scaffolding (repo structure, build, CI, auth skeleton) needs focused single expert"
+    verification:
+      method: "tdd"
+      threshold: 90
+      gates: ["L0", "L1", "L1.5", "L2"]
+      verifier: ".claude/agents/verification-lead.md"
+    output:
+      english: "outputs/implementation/output-impl-I1-en.md"
+      korean: "outputs/implementation/output-impl-I1-ko.md"
+      code: "src/"
+    translation:
+      agent: ".claude/agents/translation-lead.md"
+      glossary: "translations/glossary.yaml"
+      validator: ".claude/hooks/scripts/validate_translation.py"
+      threshold: 80
+    depends_on: ["P-1", "P-2"]
+    fallback:
+      max_retries: 3
+      escalation: "user"
+
+  I-2:
+    name: "Portfolio Dashboard & Data Integration"
+    phase: "implementation"
+    agent:
+      type: "team"
+      definition: [".claude/agents/implementation-lead.md", ".claude/agents/verification-lead.md"]
+      quality_rationale: "Dashboard + KRX/broker data ingestion benefits from implementation + concurrent review"
+    verification:
+      method: "tdd"
+      threshold: 90
+      gates: ["L0", "L1", "L1.5", "L2"]
+      verifier: ".claude/agents/verification-lead.md"
+    output:
+      english: "outputs/implementation/output-impl-I2-en.md"
+      korean: "outputs/implementation/output-impl-I2-ko.md"
+      code: "src/"
+    translation:
+      agent: ".claude/agents/translation-lead.md"
+      glossary: "translations/glossary.yaml"
+      validator: ".claude/hooks/scripts/validate_translation.py"
+      threshold: 80
+    depends_on: ["I-1"]
+    fallback:
+      max_retries: 3
+      escalation: "user"
+
+  I-3:
+    name: "Analytics & Reporting Engine"
+    phase: "implementation"
+    agent:
+      type: "sub-agent"
+      definition: ".claude/agents/implementation-lead.md"
+      quality_rationale: "Analytics engine (returns, allocation, tax-aware suggestions) needs single focused expert"
+    verification:
+      method: "tdd"
+      threshold: 90
+      gates: ["L0", "L1", "L1.5", "L2"]
+      verifier: ".claude/agents/verification-lead.md"
+    output:
+      english: "outputs/implementation/output-impl-I3-en.md"
+      korean: "outputs/implementation/output-impl-I3-ko.md"
+      code: "src/"
+    translation:
+      agent: ".claude/agents/translation-lead.md"
+      glossary: "translations/glossary.yaml"
+      validator: ".claude/hooks/scripts/validate_translation.py"
+      threshold: 80
+    depends_on: ["I-2"]
+    fallback:
+      max_retries: 3
+      escalation: "user"
+
+  I-4:
+    name: "Integration Testing & Deployment"
+    phase: "implementation"
+    agent:
+      type: "team"
+      definition: [".claude/agents/implementation-lead.md", ".claude/agents/verification-lead.md"]
+      quality_rationale: "End-to-end integration + deployment needs implementation + adversarial verification together"
+    verification:
+      method: "gate"
+      threshold: 90
+      gates: ["L0", "L1", "L1.5", "L2"]
+      verifier: ".claude/agents/verification-lead.md"
+    output:
+      english: "outputs/implementation/output-impl-I4-en.md"
+      korean: "outputs/implementation/output-impl-I4-ko.md"
+    translation:
+      agent: ".claude/agents/translation-lead.md"
+      glossary: "translations/glossary.yaml"
+      validator: ".claude/hooks/scripts/validate_translation.py"
+      threshold: 80
+    depends_on: ["I-1", "I-2", "I-3"]
+    fallback:
+      max_retries: 3
+      escalation: "user"

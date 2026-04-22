@@ -1,0 +1,3 @@
+# Runtime transient files — never commit
+*
+!.gitignore
